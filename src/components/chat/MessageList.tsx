@@ -2,7 +2,7 @@
 
 import { Message } from "ai";
 import { cn } from "@/lib/utils";
-import { User, Bot, Loader2 } from "lucide-react";
+import { User, Bot, Loader2, FileCode2, FolderOpen, Check } from "lucide-react";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
 interface MessageListProps {
@@ -74,23 +74,28 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                                 <span className="text-sm text-neutral-700">{part.reasoning}</span>
                               </div>
                             );
-                          case "tool-invocation":
+                          case "tool-invocation": {
                             const tool = part.toolInvocation;
+                            const toolLabels: Record<string, { label: string; Icon: React.ComponentType<{ className?: string }> }> = {
+                              str_replace_editor: { label: "Editing code", Icon: FileCode2 },
+                              file_manager: { label: "Managing files", Icon: FolderOpen },
+                            };
+                            const config = toolLabels[tool.toolName];
+                            const label = config?.label ?? tool.toolName;
+                            const Icon = config?.Icon ?? FileCode2;
+                            const isDone = tool.state === "result" && tool.result;
                             return (
-                              <div key={partIndex} className="inline-flex items-center gap-2 mt-2 px-3 py-1.5 bg-neutral-50 rounded-lg text-xs font-mono border border-neutral-200">
-                                {tool.state === "result" && tool.result ? (
-                                  <>
-                                    <div className="w-2 h-2 rounded-full bg-emerald-500"></div>
-                                    <span className="text-neutral-700">{tool.toolName}</span>
-                                  </>
+                              <div key={partIndex} className="inline-flex items-center gap-2 mt-2 px-3 py-1.5 bg-neutral-50 rounded-lg text-xs border border-neutral-200">
+                                {isDone ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
                                 ) : (
-                                  <>
-                                    <Loader2 className="w-3 h-3 animate-spin text-blue-600" />
-                                    <span className="text-neutral-700">{tool.toolName}</span>
-                                  </>
+                                  <Loader2 className="w-3 h-3 animate-spin text-blue-600 flex-shrink-0" />
                                 )}
+                                <Icon className="w-3.5 h-3.5 text-neutral-400 flex-shrink-0" />
+                                <span className="text-neutral-700">{label}</span>
                               </div>
                             );
+                          }
                           case "source":
                             return (
                               <div key={partIndex} className="mt-2 text-xs text-neutral-500">

@@ -12,12 +12,16 @@ const COOKIE_NAME = "auth-token";
 export interface SessionPayload {
   userId: string;
   email: string;
-  expiresAt: Date;
+  expiresAt: string; // ISO string — Date serializes to string through JWT
 }
 
 export async function createSession(userId: string, email: string) {
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-  const session: SessionPayload = { userId, email, expiresAt };
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const session: SessionPayload = {
+    userId,
+    email,
+    expiresAt: expiresAt.toISOString(),
+  };
 
   const token = await new SignJWT({ ...session })
     .setProtectedHeader({ alg: "HS256" })
@@ -35,20 +39,20 @@ export async function createSession(userId: string, email: string) {
   });
 }
 
-export async function getSession(): Promise<SessionPayload | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-
-  if (!token) {
-    return null;
-  }
-
+async function verifyToken(token: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
     return payload as unknown as SessionPayload;
-  } catch (error) {
+  } catch {
     return null;
   }
+}
+
+export async function getSession(): Promise<SessionPayload | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+  if (!token) return null;
+  return verifyToken(token);
 }
 
 export async function deleteSession() {
@@ -60,15 +64,6 @@ export async function verifySession(
   request: NextRequest
 ): Promise<SessionPayload | null> {
   const token = request.cookies.get(COOKIE_NAME)?.value;
-
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as unknown as SessionPayload;
-  } catch (error) {
-    return null;
-  }
+  if (!token) return null;
+  return verifyToken(token);
 }
